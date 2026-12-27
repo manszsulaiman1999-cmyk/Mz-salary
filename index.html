@@ -101,6 +101,7 @@ nav button{font-weight:600;font-size:14px;color:var(--soft);min-height:52px;padd
    <b class="kep">Pendapatan</b><div id="l25"></div>
    <div class="ln jum"><span>Jumlah pendapatan</span><b id="g25"></b></div>
    <b class="kep">Potongan</b><div id="t25"></div>
+   <div class="row"><label for="r-pcb">Cukai PCB (DCP39)<small id="pck"></small></label><input id="r-pcb" inputmode="decimal" autocomplete="off" placeholder="0.00"></div>
    <div class="ln jum tolak"><span>Jumlah potongan</span><b id="j25"></b></div>
    <div class="net"><span>Net Pay<small>Masuk akaun</small></span><output id="k25"></output></div>
    <div class="row cek"><label for="r-np25">Net Pay di payslip kau<small id="ck25">Taip untuk semak, tak wajib</small></label><input id="r-np25" inputmode="decimal" autocomplete="off" placeholder="0.00"></div>
@@ -214,7 +215,7 @@ S1=[['basic','Gaji basic','RM sebulan'],['otr','Kadar OT sejam','RM, sebelum dar
 const row=(p,[id,l,h])=>`<div class="row"><label for="${p+id}">${T(l)}<small id="h-${p+id}">${T(h)}</small></label><input id="${p+id}" inputmode="decimal" autocomplete="off" placeholder="0"></div>`;
 function bina(){
 for(const[n,t,a]of tetap)a?n.setAttribute(a,T(t)):n.data=n.data.replace(n.data.trim(),T(t));
-$('f25').innerHTML=F25.map(f=>row('r-',f)).join('');$('fj').innerHTML=FJ.map(f=>row('r-',f)).join('');$('fded').innerHTML=FD.map(f=>row('r-',f)).join('');$('f7').innerHTML=F7.map(f=>row('w-',f)).join('');$('fd7').innerHTML=FD7.map(f=>row('w-',f)).join('');
+$('f25').innerHTML=F25.map(f=>row('r-',f)).join('');$('fj').innerHTML=FJ.map(f=>row('r-',f)).join('');$('fded').innerHTML=FD.filter(f=>f[0]!=='pcb').map(f=>row('r-',f)).join('');$('f7').innerHTML=F7.map(f=>row('w-',f)).join('');$('fd7').innerHTML=FD7.map(f=>row('w-',f)).join('');
 $('s1').innerHTML=S1.map(f=>row('s-',f)).join('');
 $('s2').innerHTML=`<div class="row"><label for="s-stat">${T('Status')}</label><select id="s-stat"><option value="1">${T('Bujang')}</option><option value="2">${T('Kahwin, pasangan tak kerja')}</option><option value="3">${T('Kahwin, pasangan kerja')}</option></select></div>`+row('s-',['anak','Anak bawah 18 tahun','bilangan yang kau tuntut'])+row('s-',['pcbt','DCP39 sebulan','RM, salin dari payslip terakhir. Kosongkan untuk anggaran app']);
 $('s3').innerHTML=row('s-',['epfr','Kadar KWSP pekerja','peratus, biasanya 11'])+`<div class="row"><label for="s-l24">Lindung 24 Jam<small>${T('Buang tanda kalau kau tak mencarum')}</small></label><input type="checkbox" id="s-l24"></div>`;
@@ -226,7 +227,7 @@ document.documentElement.lang=lang;document.querySelectorAll('.lang button').for
 const tk=()=>{const d=new Date();return key(d.getFullYear(),d.getMonth())},mulaKey=nowKey;
 let cfg={...Gaji.DEF},recs={},cur=mulaKey(),yr=+cur.slice(0,4),tab='kira',ubah=false,ins=false,sel=new Date().getDate(),last=null,open=false,store=null,early={},jm=tk(),hj=12,hh='B';
 const rec=()=>recs[cur]||{},cf=k=>(recs[k]&&k<nowKey()&&recs[k].cfg)||cfg;
-const C7=['dobi','syn','synm','syr','syrm','l7','np7',...Gaji.DED.map(i=>'d7'+i)],C25=['basic','ot15','rd15','rd25','ot20','ot30','otrm','phrm','ctg','np25','pcb','lain',...Gaji.DED];
+const C7=['dobi','syn','synm','syr','syrm','l7','np7',...Gaji.DED.map(i=>'d7'+i)],C25=['basic','ot15','rd15','rd25','ot20','ot30','otrm','phrm','ctg','np25','lain',...Gaji.DED];
 let memo={};
 const tuj=k=>Gaji.tujuh(recs[shift(k,-1)]||{},cf(shift(k,-1)),k); // payslip 7hb yang dibayar pada bulan k
 const calc=k=>{if(memo[k])return memo[k];const s=tuj(shift(k,1)),s0=tuj(k);let y={inc:0,epf:0,pcb:0};
@@ -313,8 +314,10 @@ function bacaan(x,r,c,nk){
   baris('s25','PERKESO',FD[1][2],P(r,'socso',bz('socso',t.socso,pr(.5))),t.socso,kum,1)+
   (t.skbbk||cf(cur).l24?baris('k25','Lindung 24 Jam',FD[2][2],P(r,'skbbk',bz('skbbk',t.skbbk,pr(SK(cur)))),t.skbbk,kum,1):'')+
   baris('i25','SIP',FD[3][2],P(r,'eis',bz('eis',t.eis,pr(.2))),t.eis,kum,1)+
-  baris('pcb','Cukai PCB',FD[4][2],P(r,'pcb',T(cf(cur).pcbt?'ikut Tetapan':'anggaran')),t.pcb,T('Cukai pendapatan. Ia ikut jumlah gaji sepanjang tahun, jadi boleh sifar berbulan-bulan dan muncul hujung tahun. Kalau payslip lain, betulkan angka ini.'),1)+
   (t.lain?baris('lain','Potongan lain','',taipan,t.lain,T('Potongan yang kau taip sendiri.'),1):'');
+ // Anggaran cukai perlukan rekod penuh dari Januari
+ let penuh=true;for(let m=shift(cur,-1);m.slice(0,4)===cur.slice(0,4);m=shift(m,-1))if(!gaji(recs[m]))penuh=false;
+ $('pck').textContent=r.pcb!=null?T('angka yang kau taip'):cf(cur).pcbt?T('ikut Tetapan. Taip kalau payslip lain'):penuh?T('Anggaran. Taip kalau payslip lain'):T('Taip dari payslip. Rekod {0} tak penuh dari Januari, jadi anggaran belum tepat',cur.slice(0,4));
  $('g25').textContent=rm(t.g);$('j25').textContent=(t.ded?'−':'')+rm(t.ded);
  for(const[n,z]of[['7',s],['25',t]])$('mj'+n).innerHTML=baris('m'+n,'Majikan bayar untuk kau','',T('tidak ditolak dari gaji kau'),Gaji.r2(z.mj.epf+z.mj.socso+z.mj.eis),`${T('KWSP')}: ${rm(z.mj.epf)}\n${T('PERKESO')}: ${rm(z.mj.socso)}\n${T('SIP')}: ${rm(z.mj.eis)}`);
  const cek=(id,v,n)=>{const e=$(id),d=Gaji.r2(Gaji.num(v)-n);e.className=v?(d===0?'ya':'tak'):'';e.textContent=!v?T('Taip untuk semak, tak wajib'):d===0?T('Sama dengan payslip'):T(d>0?'Payslip lebih {0}':'Payslip kurang {0}',rm(Math.abs(d)))};
@@ -374,7 +377,7 @@ function setHari(k,ct){const o={...recs[jm]},w={...o.kerja},c={...o.cuti};delete
  if(!o.cuti&&!gaji(o)&&jm>=nowKey())delete recs[jm];else recs[jm]=o;save(jm)}
 const fok=(id,a,v)=>{const e=$(id).querySelector(`[${a}="${v}"]`);if(e)e.focus({preventScroll:true})};
 const pn=(r,a)=>!!r&&a.some(i=>r[i]!=null&&r[i]!==''),taip=()=>pn(recs[cur],C25)||pn(recs[cur],C7);
-const ada7=r=>!!r&&(pn(r,C7)||pn(r,['makan'])||Gaji.insentif(r)>0||Gaji.syif(r)>0),ada25=r=>!!r&&(pn(r,C25)||Gaji.hari(r,'UPL')>0),gaji=r=>ada7(r)||ada25(r);
+const ada7=r=>!!r&&(pn(r,C7)||pn(r,['makan'])||Gaji.insentif(r)>0||Gaji.syif(r)>0),ada25=r=>!!r&&(pn(r,C25)||pn(r,['pcb'])||Gaji.hari(r,'UPL')>0),gaji=r=>ada7(r)||ada25(r);
 const hz=()=>((recs[jm]||{}).kerja||{})[sel],hx=()=>((recs[jm]||{}).cuti||{})[sel];
 $('cal').onclick=e=>{const b=e.target.closest('button');if(!b)return;sel=+b.dataset.d;cutiBuka='';draw();fok('cal','data-d',sel);$('soal').scrollIntoView({block:'nearest'})};
 $('q1').onclick=e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.v,z=hz();cutiBuka='';
@@ -491,4 +494,4 @@ const h=window.claude&&window.claude.hot;
 if(h&&h.snapshot)h.snapshot(()=>({cur,tab,yr,jm,sel,last,ubah,ins,hj,hh,inm:$('i-n').value,kx}));
 h&&h.ready?h.ready(boot):boot(h&&h.data);
 }
-</script></body></html>
+</script><script src="nacl.js"></script><script src="kod.js"></script><script src="lesen.js"></script></body></html>
