@@ -2,7 +2,7 @@
 const Gaji=(()=>{
 const num=v=>{const n=parseFloat(String(v??'').replace(/[^\d.]/g,''));return isFinite(n)?n:0};
 const r2=v=>Math.round((v+1e-9)*100)/100;
-const DEF={basic:'',otr:'',dobi:'',syr:'',syrm:'',stat:'1',anak:'',epfr:'11',l24:true,uplb:'cal',jal:'',jmc:'',jpl:'7',elal:true};
+const DEF={basic:'',otr:'',dobi:'',syr:'',syrm:'',stat:'1',anak:'',epfr:'11',l24:true,uplb:'cal',jal:'',jmc:'',jpl:'7',elal:true,pcbt:''};
 // Cuti: kod, nama, bergaji?
 const CUTI=[['AL','Cuti tahunan',1],['EL','Kecemasan',1],['MC','Cuti sakit',1],['PH','Cuti umum',1],['HL','Masuk hospital',1],['PL','Paternity',1],['CL','Kematian keluarga',1],['KL','Cuti kahwin',1],['RL','Cuti ganti',1],['UPL','Tanpa gaji',0],['LL','Lain-lain',1]];
 // OFF = tak kerja (offday atau rest day), bukan cuti.
@@ -31,11 +31,12 @@ const pcb=(nr,ne,ar,ae,c,m,y)=>{const n=12-+m.slice(5),L=(m>='2027-01'?12000:900
  const P1=y.inc+nr*(n+1)-Math.min(4000,y.epf+ne*(n+1))-L,P2=y.inc+nr*(n+1)+ar-Math.min(4000,y.epf+ne*(n+1)+ae)-L;
  const a=Math.max(0,(cukai(P1,c,m)-y.pcb)/(n+1)),v=a+Math.max(0,cukai(P2,c,m)-y.pcb-a*(n+1));return v<10?0:Math.ceil(r2(v*20))/20};
 
-// Jadual syif: mula 6, balik 2 (8 jam), 4 (10 jam) atau 6 (12 jam). Rehat fleksibel, tidak ditolak.
+// Jadual syif: mula 6, balik 2 (8 jam), 4 (10 jam), 6 (12 jam) atau masa tepat. Rehat fleksibel, tidak ditolak.
 // h: B biasa, R rest day, P PH, O offday (semua jam ialah OT).
 const jam=r=>{const o={ot15:0,rd15:0,rd25:0,ot20:0,ot30:0};
- for(const x of Object.values(r&&r.kerja||{})){const l=x.j-8;
-  if(x.h==='R'){o.rd15+=8;o.rd25+=l}else if(x.h==='P'){o.ot20+=8;o.ot30+=l}else o.ot15+=x.h==='O'?x.j:l}
+ for(const x of Object.values(r&&r.kerja||{})){const a=Math.min(8,x.j),l=Math.max(0,x.j-8);
+  if(x.h==='R'){o.rd15+=a;o.rd25+=l}else if(x.h==='P'){o.ot20+=a;o.ot30+=l}else o.ot15+=x.h==='O'?x.j:l}
+ for(const i in o)o[i]=Math.round(o[i]*60)/60; // syarikat bayar ikut minit
  return o};
 const syif=(r,s)=>Object.values(r&&r.kerja||{}).filter(x=>!s||x.s===s).length;
 
@@ -57,19 +58,23 @@ function tujuh(r,c,m){
 // PERKESO dikira atas jumlah sebulan (7hb + 25hb), tolak yang sudah dipotong pada 7hb.
 const KD={ot15:1.5,rd15:1.5,rd25:2.5,ot20:2,ot30:3};
 function dualima(r,c,k,p,s,y={inc:0,epf:0,pcb:0}){
- const basic=num(ada(r,'basic')?r.basic:c.basic),h=num(c.otr)||basic/26/8,kj=jam(p),jm={},ro={};let ot=num(r.otrm);
- for(const i in KD){jm[i]=ada(r,i)?num(r[i]):ada(r,'otrm')?0:kj[i];ro[i]=r2(h*jm[i]*KD[i]);ot+=ro[i]}
- ot=r2(ot);
+ const basic=num(ada(r,'basic')?r.basic:c.basic),h=num(c.otr)||basic/26/8,kj=jam(p),jm={},ro={};
+ // Jumlah RM yang disalin dari payslip (NormalOT, HolidayOT) ganti jam untuk kumpulan itu sahaja.
+ const tN=ada(r,'otrm'),tP=ada(r,'phrm');
+ for(const i in KD)jm[i]=ada(r,i)?num(r[i]):(i==='ot20'||i==='ot30'?tP:tN)?0:kj[i];
+ for(const[i,l]of[['rd15','rd25'],['ot20','ot30']]){ro[i]=r2(h*jm[i]*KD[i]);ro[l]=r2(r2(h*(jm[i]*KD[i]+jm[l]*KD[l]))-ro[i])}
+ ro.ot15=r2(h*jm.ot15*1.5);
+ const ot=r2(Object.values(ro).reduce((x,v)=>x+v,0)+num(r.otrm)+num(r.phrm));
  // Tanpa gaji: ikut hari kalendar bulan itu (Akta Kerja s.18A) atau 26 hari.
  const div=c.uplb==='26'?26:new Date(+k.slice(0,4),+k.slice(5),0).getDate(),actg=r2(basic/div*hari(r,'UPL')),ctg=ada(r,'ctg')?num(r.ctg):actg;
  const pay=Math.max(0,basic-ctg),g=r2(pay+ot),w=r2(s.g+g),B=(f,i)=>Math.max(0,r2(f(w)-s[i]));
  const A={epf:epf(pay,num(c.epfr)||11),socso:B(socso,'socso'),skbbk:c.l24?B(x=>skbbk(x,k),'skbbk'):0,eis:B(eis,'eis')},v={};
  for(const i of DED)v[i]=ada(r,i)?num(r[i]):A[i];
- A.pcb=pcb(pay,v.epf,ot+s.g,s.epf,c,k,y);v.pcb=ada(r,'pcb')?num(r.pcb):A.pcb;v.lain=num(r.lain);
+ A.pcb=ada(c,'pcbt')?num(c.pcbt):pcb(pay,v.epf,ot+s.g,s.epf,c,k,y);v.pcb=ada(r,'pcb')?num(r.pcb):A.pcb;v.lain=num(r.lain);
  const ded=r2(DED.reduce((x,i)=>x+v[i],0)+v.pcb+v.lain),mt=majikan(w,pay);
- return{...v,basic,h,jm,ro,ot,otrm:num(r.otrm),ctg,pay,g,w,ded,n:r2(g-ded),mj:{epf:mt.epf,socso:Math.max(0,r2(mt.socso-s.mj.socso)),eis:Math.max(0,r2(mt.eis-s.mj.eis))},auto:{...A,...kj,ctg:actg}}}
+ return{...v,basic,h,jm,ro,ot,otrm:num(r.otrm),phrm:num(r.phrm),ctg,pay,g,w,ded,n:r2(g-ded),mj:{epf:mt.epf,socso:Math.max(0,r2(mt.socso-s.mj.socso)),eis:Math.max(0,r2(mt.eis-s.mj.eis))},auto:{...A,...kj,ctg:actg}}}
 // Gaji sehari ikut bilangan jam. Pulang potongan jam: [dari, hingga, kadar, RM]
 function sehari(basic,otr,j,t){const h=num(otr)||basic/26/8,K={B:[basic/26/8/h||1,1.5],O:[1.5,1.5],R:[1.5,2.5],P:[2,3]}[t],o=[];
- o.push([1,Math.min(8,j),K[0],r2(h*K[0]*Math.min(8,j))]);if(j>8)o.push([9,j,K[1],r2(h*K[1]*(j-8))]);return{h,o,rm:r2(o.reduce((x,a)=>x+a[3],0))}}
+ o.push([1,Math.min(8,j),K[0],r2(h*K[0]*Math.min(8,j))]);if(j>8)o.push([9,j,K[1],r2(h*K[1]*(j-8))]);return{h,o,rm:r2(h*(K[0]*Math.min(8,j)+K[1]*Math.max(0,j-8)))}}
 return{num,r2,DEF,CUTI,hari,jam,syif,insentif,epf,socso,eis,skbbk,pcb,tujuh,dualima,sehari,DED}})();
 if(typeof module!=='undefined')module.exports=Gaji;
