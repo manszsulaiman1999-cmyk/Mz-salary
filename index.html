@@ -99,6 +99,8 @@ nav button{font-weight:600;font-size:14px;color:var(--soft);min-height:52px;padd
  <div class="cols" id="baca">
   <section class="slip"><h2 id="a25"></h2><p class="s" id="p25"></p>
    <b class="kep">Pendapatan</b><div id="l25"></div>
+   <div class="row"><label for="r-otrm">NormalOT di payslip<small id="otk"></small></label><input id="r-otrm" inputmode="decimal" autocomplete="off" placeholder="0.00"></div>
+   <div class="row"><label for="r-phrm">HolidayOT di payslip<small id="phk"></small></label><input id="r-phrm" inputmode="decimal" autocomplete="off" placeholder="0.00"></div>
    <div class="ln jum"><span>Jumlah pendapatan</span><b id="g25"></b></div>
    <b class="kep">Potongan</b><div id="t25"></div>
    <div class="row"><label for="r-pcb">Cukai PCB (DCP39)<small id="pck"></small></label><input id="r-pcb" inputmode="decimal" autocomplete="off" placeholder="0.00"></div>
@@ -126,7 +128,7 @@ nav button{font-weight:600;font-size:14px;color:var(--soft);min-height:52px;padd
    <div id="mj7"></div></section>
  </div>
  <div class="betul"><button class="btn" id="ubah" aria-expanded="false"></button></div>
- <div id="borang" hidden><p class="s">Salin angka dari payslip kau. Kotak yang kosong dikira sendiri oleh app (angka kelabu).</p>
+ <div id="borang" hidden><p class="s">Salin angka lain dari payslip kau. Kotak yang kosong dikira sendiri oleh app (angka kelabu).</p>
  <div class="cols">
   <section><h2>Salin payslip 25hb</h2><div id="f25"></div><b class="kep">Potongan</b><div id="fded"></div><details><summary>Betulkan jam OT</summary><div id="fj"></div></details></section>
   <section><h2>Salin payslip 7hb</h2><div id="f7"></div><b class="kep">Potongan</b><div id="fd7"></div></section>
@@ -215,7 +217,7 @@ S1=[['basic','Gaji basic','RM sebulan'],['otr','Kadar OT sejam','RM, sebelum dar
 const row=(p,[id,l,h])=>`<div class="row"><label for="${p+id}">${T(l)}<small id="h-${p+id}">${T(h)}</small></label><input id="${p+id}" inputmode="decimal" autocomplete="off" placeholder="0"></div>`;
 function bina(){
 for(const[n,t,a]of tetap)a?n.setAttribute(a,T(t)):n.data=n.data.replace(n.data.trim(),T(t));
-$('f25').innerHTML=F25.map(f=>row('r-',f)).join('');$('fj').innerHTML=FJ.map(f=>row('r-',f)).join('');$('fded').innerHTML=FD.filter(f=>f[0]!=='pcb').map(f=>row('r-',f)).join('');$('f7').innerHTML=F7.map(f=>row('w-',f)).join('');$('fd7').innerHTML=FD7.map(f=>row('w-',f)).join('');
+$('f25').innerHTML=F25.filter(f=>!/rm$/.test(f[0])).map(f=>row('r-',f)).join('');$('fj').innerHTML=FJ.map(f=>row('r-',f)).join('');$('fded').innerHTML=FD.filter(f=>f[0]!=='pcb').map(f=>row('r-',f)).join('');$('f7').innerHTML=F7.map(f=>row('w-',f)).join('');$('fd7').innerHTML=FD7.map(f=>row('w-',f)).join('');
 $('s1').innerHTML=S1.map(f=>row('s-',f)).join('');
 $('s2').innerHTML=`<div class="row"><label for="s-stat">${T('Status')}</label><select id="s-stat"><option value="1">${T('Bujang')}</option><option value="2">${T('Kahwin, pasangan tak kerja')}</option><option value="3">${T('Kahwin, pasangan kerja')}</option></select></div>`+row('s-',['anak','Anak bawah 18 tahun','bilangan yang kau tuntut'])+row('s-',['pcbt','DCP39 sebulan','RM, salin dari payslip terakhir. Kosongkan untuk anggaran app']);
 $('s3').innerHTML=row('s-',['epfr','Kadar KWSP pekerja','peratus, biasanya 11'])+`<div class="row"><label for="s-l24">Lindung 24 Jam<small>${T('Buang tanda kalau kau tak mencarum')}</small></label><input type="checkbox" id="s-l24"></div>`;
@@ -322,7 +324,11 @@ function bacaan(x,r,c,nk){
  for(const[n,z]of[['7',s],['25',t]])$('mj'+n).innerHTML=baris('m'+n,'Majikan bayar untuk kau','',T('tidak ditolak dari gaji kau'),Gaji.r2(z.mj.epf+z.mj.socso+z.mj.eis),`${T('KWSP')}: ${rm(z.mj.epf)}\n${T('PERKESO')}: ${rm(z.mj.socso)}\n${T('SIP')}: ${rm(z.mj.eis)}`);
  const cek=(id,v,n)=>{const e=$(id),d=Gaji.r2(Gaji.num(v)-n);e.className=v?(d===0?'ya':'tak'):'';e.textContent=!v?T('Taip untuk semak, tak wajib'):d===0?T('Sama dengan payslip'):T(d>0?'Payslip lebih {0}':'Payslip kurang {0}',rm(Math.abs(d)))};
  cek('ck7',r.np7,s.n);cek('ck25',r.np25,t.n);
- $('ubah').textContent=T(ubah?'Tutup':'Salin dari payslip');$('ubah').setAttribute('aria-expanded',ubah);$('ubah').hidden=!t.basic;$('borang').hidden=!ubah;
+ $('otk').textContent=r.otrm!=null?taipan:T('Salin jumlah RM. Kosong: ikut Jadual');$('phk').textContent=r.phrm!=null?taipan:T('Kerja PH. Tiada di payslip: biar kosong');
+ // Payslip tak sama: tunjuk angka mana yang belum disalin
+ if(r.np25&&Gaji.r2(Gaji.num(r.np25)-t.n)){const kr=[r.otrm==null&&'NormalOT',r.phrm==null&&t.ro.ot20&&'HolidayOT',r.pcb==null&&'DCP39'].filter(Boolean),e=$('ck25');
+  if(kr.length)e.textContent+='. '+T('Salin dari payslip: {0}',kr.join(', '));else if(!s0.ins)e.textContent+='. '+T('Isi insentif dan elaun makan di halaman {0}',w)}
+ $('ubah').textContent=T(ubah?'Tutup':'Betulkan angka lain');$('ubah').setAttribute('aria-expanded',ubah);$('ubah').hidden=!t.basic;$('borang').hidden=!ubah;
 }
 
 // Gaji sehari: berapa dapat ikut jam dan jenis hari
@@ -488,7 +494,7 @@ async function boot(d){
  }else{const K='kira-gaji';let a={};try{a=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
   const w=()=>localStorage.setItem(K,JSON.stringify(a));
   store={set:async(i,v)=>{a[i]=v;w()},del:async i=>{delete a[i];w()}};got({...a});if(!luar)note('Rekod disimpan dalam telefon ini sahaja.');
-  else if(window.MzWeb&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches)note('Pasang dulu sebelum isi: tekan Share di Safari, kemudian Add to Home Screen.')}
+  else if(window.MzWeb&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches)note(cfg.basic?'Rekod ini ada dalam Safari sahaja, bukan dalam ikon di skrin utama. Pindahkan: Tetapan, Salin semua rekod, kemudian buka ikon Mz Salary dan tekan Bawa rekod lama.':'Pasang dulu sebelum isi: tekan Share di Safari, kemudian Add to Home Screen.')}
 }
 const h=window.claude&&window.claude.hot;
 if(h&&h.snapshot)h.snapshot(()=>({cur,tab,yr,jm,sel,last,ubah,ins,hj,hh,inm:$('i-n').value,kx}));
